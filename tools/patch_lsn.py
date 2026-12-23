@@ -38,6 +38,7 @@ body.lsnon{overflow:hidden}
 #lsn .lspc button{border:0;background:none;color:var(--accent);cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
 #lsn .lspc .lspp{width:56px;height:56px;background:var(--accent);color:#fff}
 html.dk #lsn .lsw{background:var(--accent-soft)}html.dk #lsn .lswh b{color:#C9B6EA}html.dk #lsn .lsbad{background:#3A3020;color:#E3C27A}
+#lsnRc .rcsel{display:flex;align-items:center;gap:10px}#lsnRc .lsrcp{flex:none;color:var(--c-t)}#lsnRc .rcsec{margin-top:10px}
 #lsn .lsi{margin:6px 0 0;font-size:12px;color:var(--gold);text-align:center}
 </style>"""
 one("</head>",CSS+"</head>")

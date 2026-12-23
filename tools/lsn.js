@@ -80,4 +80,10 @@ function build(){if($l("lsn"))return;const d=document.createElement("div");d.id=
 try{const _ea=ensureAudio;ensureAudio=function(){const a=_ea.apply(this,arguments);if(a&&!a._lsn){a._lsn=1;a.addEventListener("play",()=>{if(A&&!A.paused)A.pause()})}return a}}catch(e){}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-lsn]");if(!b)return;e.preventDefault();e.stopPropagation();build();const v=b.dataset.lsn;if(v&&v!=="1"){const[a,c]=v.split(",").map(Number);const W=todayWird();open(a&&c?{a,b:c,j:W&&W.a<=a&&a<=W.b?W.j:(typeof juzOf==="function"?juzOf(a):0)}:null)}else open(null)},true);
 window.werdListen=w=>{build();open(w)};
+// القرّاء الجدد داخل صفحة «القرّاء والتلاوة» (تحت قائمة القارئ): كل قارئ يفتح تسجيلاته الأصلية
+function rcBlock(){const L=document.getElementById("reciList");if(!L||document.getElementById("lsnRc"))return;const rs=[...new Set(LIST.map(x=>x.r))];
+ const d=document.createElement("div");d.id="lsnRc";
+ d.innerHTML='<div class="rcsec">التلاوات الأصلية — تسجيلات الإذاعة والاستوديو</div><div class="rcgrp">'+rs.map(r=>`<div class="rci"><button class="rcsel" data-lsr="${r}"><svg class="lsrcp" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><span><b>${r}</b><small>${LIST.filter(x=>x.r===r).map(x=>x.k).join("، ")}</small></span></button></div>`).join("")+'</div>';
+ L.after(d);d.addEventListener("click",e=>{const b=e.target.closest("[data-lsr]");if(!b)return;const m=LIST.find(x=>x.r===b.dataset.lsr);ST.m=m.id;sv();if(A&&!A.paused)A.pause();if(A)A.removeAttribute("src");build();open(null)})}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",rcBlock);else rcBlock();
 })();
