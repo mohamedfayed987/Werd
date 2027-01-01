@@ -1,3 +1,4 @@
+// v21: إصدار التطبيق ٤٤٧ — التطبيق بيفتح فورًا من النسخة المحفوظة من غير ما يستنى النت، والتحديث بيتنزّل في الخلفية ويحدّث الصفحة مرة واحدة لما يوصل؛ والصور والخطوط ما بقتش بتتنزّل تاني في كل فتحة
 // v20: إصدار التطبيق ٤٤٥ — تنظيف: حذف تنسيقات وأكواد غير مستخدمة (بدون أي تغيير في الشكل)
 // v19: إصدار التطبيق ٤٤٤ — رقم الصفحة داخل البيضاوي في أسفل الإطار
 // v18: إصدار التطبيق ٤٤٣ — في وضع التفسير تظهر كل آية وتحتها تفسيرها
@@ -25,12 +26,21 @@ self.addEventListener("install",e=>{const upd=!!self.registration.active;self.sk
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&/^werd-sw-/.test(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim()).then(()=>caches.open(V)).then(c=>c.match("/__werd_upd").then(h=>c.delete("/__werd_upd").then(()=>!!h))).then(upd=>{if(!upd)return;return self.clients.matchAll({type:"window"}).then(cs=>cs.forEach(cl=>{try{cl.navigate(cl.url).catch(()=>{try{cl.postMessage("werd-new")}catch(x){}})}catch(x){}}))}))});
 self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET")return;const u=new URL(r.url);if(u.origin!==location.origin)return;
   if(r.headers.has("range"))return; // الفيديو والصوت الطويل بيتجابوا على أجزاء، نسيبهم للنت
-  // الصفحة نفسها: من النت الأول (عشان أي تحديث يظهر على طول)، ولو النت بطيء أكتر من ٣ ثواني أو مقطوع بتفتح من النسخة المحفوظة
+  // الصفحة نفسها: بتفتح فورًا من النسخة المحفوظة، وفي نفس اللحظة بنسأل النت عن نسخة أحدث. لو لقينا نسخة جديدة بنحفظها ونبلّغ الصفحة المفتوحة فتحدّث نفسها مرة واحدة
   if(r.mode==="navigate"){const own=caches.open(V);
-    const net=fetch(r,{cache:"no-cache"}).then(res=>{if(res.ok){const cp=res.clone();own.then(c=>c.put("/",cp))}return res});
-    const saved=()=>own.then(c=>c.match("/",{ignoreSearch:true}));
-    e.respondWith(new Promise(ok=>{let done=false;const fin=x=>{if(!done&&x){done=true;ok(x)}};
-      net.then(res=>{if(res.ok)fin(res);else saved().then(h=>fin(h||res))}).catch(()=>saved().then(h=>fin(h||Response.error())));
-      setTimeout(()=>saved().then(h=>fin(h)),3000)}));
-    e.waitUntil(net.catch(()=>{}));return}
-  e.respondWith(caches.open(V).then(c=>c.match(r)).then(hit=>{const net=fetch(r).then(res=>{const ct=res.headers.get("content-type")||"";if(res.status===200&&!/^(video|audio)\//.test(ct)){const cp=res.clone();caches.open(V).then(c=>c.put(r,cp))}return res});if(hit){net.catch(()=>{});return hit}return net}))});
+    e.respondWith(own.then(c=>c.match("/",{ignoreSearch:true}).then(hit=>{
+      const net=fetch(r,{cache:"no-cache"}).then(res=>{if(res.ok){const cp=res.clone();return c.put("/",cp).then(()=>res,()=>res)}return res});
+      if(!hit)return net.catch(()=>Response.error());
+      const hc=hit.clone();
+      e.waitUntil(net.then(res=>res.ok?isNew(hc,res).then(y=>y&&tellNew()):0).catch(()=>{}));
+      return hit})));
+    return}
+  // باقي الملفات (صور، خطوط، بيانات الصفحات): من المحفوظ فورًا. بنتأكد من النت إن الملف ما اتغيّرش مرة كل ١٢ ساعة بس، بدل ما نعيد تنزيله في كل فتحة
+  const fresh=u.pathname.startsWith("/api/");
+  e.respondWith(caches.open(V).then(c=>c.match(r).then(hit=>{const net=()=>fetch(r).then(res=>{const ct=res.headers.get("content-type")||"";if(res.status===200&&!/^(video|audio)\//.test(ct)){const cp=res.clone();c.put(r,cp).catch(()=>{})}return res});if(hit){if(fresh||old(hit))e.waitUntil(net().catch(()=>{}));return hit}return net()})))});
+// النسخة المحفوظة أقدم من ١٢ ساعة؟ (من تاريخ الرد اللي اتحفظ)
+function old(h){const d=Date.parse(h.headers.get("date")||"");return !(d>0)||Date.now()-d>432e5}
+// هل الصفحة اللي جت من النت مختلفة عن المحفوظة؟ بنقارن المحتوى نفسه (مش الهيدرز) عشان ما يحصلش تحديث وهمي يعيد الفتح كل مرة
+function isNew(a,b){return Promise.all([a.arrayBuffer(),b.arrayBuffer()]).then(([x,y])=>{if(x.byteLength!==y.byteLength)return true;const p=new Uint8Array(x),q=new Uint8Array(y);for(let i=0;i<p.length;i++)if(p[i]!==q[i])return true;return false})}
+// بنبلّغ كل الصفحات المفتوحة إن فيه نسخة جديدة (الصفحة نفسها بتقرر تحدّث إمتى عشان ما تقطعش تلاوة شغالة)
+function tellNew(){return self.clients.matchAll({type:"window",includeUncontrolled:true}).then(cs=>cs.forEach(cl=>{try{cl.postMessage("werd-new")}catch(x){}}))}
